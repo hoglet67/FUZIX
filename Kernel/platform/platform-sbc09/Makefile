@@ -1,87 +1,73 @@
+CSRCS = devices.c main.c libc.c devtty.c
 
-CSRCS += devices.c main.c libc.c
-
-CDSRCS += ../dev/devsd_discard.c
-
-DSRCS = ../dev/blkdev.c ../dev/mbr.c ../dev/devsd.c
+DSRCS = ../../dev/blkdev.c ../../dev/devsd.c
+DDSRCS = ../../dev/devsd_discard.c ../../dev/mbr.c
 
 ASRCS = sbc09.s crt0.s devsdspi.s
 ASRCS += tricks.s commonmem.s usermem_sbc09.s videoll.s
 
 COBJS = $(CSRCS:.c=$(BINEXT))
-AOBJS = $(ASRCS:.s=$(BINEXT))
-DOBJS = $(DSRCS:.c=$(BINEXT))
 CDOBJS = $(CDSRCS:.c=$(BINEXT))
-OBJS  = $(COBJS) $(AOBJS) $(DOBJS) $(CDOBJS)
+AOBJS = $(ASRCS:.s=$(BINEXT))
+DOBJS = $(patsubst ../../dev/%.c,%.o, $(DSRCS))
+DAOBJS = $(patsubst ../../dev/%.s,%.o, $(DASRCS))
+DDOBJS = $(patsubst ../../dev/%.c,%.o, $(DDSRCS))
+OBJS  = $(COBJS) $(CDOBJS) $(AOBJS) $(DOBJS) $(DDOBJS) $(DAOBJS)
 
-# to save intermediate files (eg, assembler) add -save-temps=cwd
-# and do the same thing in cpu-6809/rules.mk
-CROSS_CCOPTS += -I../dev/
+CROSS_CCOPTS += -I../../dev/
 
-../dev/drivewire/drivewire.o: ASOPTS += --defsym BLITSBC09=1
-
-JUNK = $(CSRCS:.c=.o) $(ASRCS:.s=.o) $(DSRCS:.c=.o)
-
-all:	$(OBJS)
+all: $(OBJS)
 
 $(COBJS): %$(BINEXT): %.c
-	$(CROSS_CC) $(CROSS_CCOPTS) -o $@ -c $<
-
-#$(CDOBJS): %$(BINEXT): %.c
-#	$(CROSS_CC) $(CROSS_CCOPTS) $(CROSS_CC_SEGDISC) -o $@ -c $<
+	$(CROSS_CC) $(CROSS_CCOPTS) $(CROSS_CC_SEG2) -c $<
 
 $(CDOBJS): %$(BINEXT): %.c
-	$(CROSS_CC) $(CROSS_CCOPTS) -o $@ -c $<
+	$(CROSS_CC) $(CROSS_CCOPTS) $(CROSS_CC_SEGDISC) -c $<
 
+$(DOBJS): %$(BINEXT): ../../dev/%.c
+	$(CROSS_CC) $(CROSS_CCOPTS) $(CROSS_CC_SEG2) -c $<
 
-$(DOBJS): %$(BINEXT): %.c
-	$(CROSS_CC) $(CROSS_CCOPTS) -o $@ -c $<
+$(DDOBJS): %$(BINEXT): ../../dev/%.c
+	$(CROSS_CC) $(CROSS_CCOPTS) $(CROSS_CC_SEGDISC) -c $<
 
-$(AOBJS): %$(BINEXT): %.s kernel.def platform.def ../kernel09.def
+$(AOBJS): %$(BINEXT): %.s
 	$(CROSS_AS) $(ASOPTS) $< -o $*.o
 
+$(DAOBJS): %$(BINEXT): ../../dev/%.s
+	$(CROSS_AS) $(ASOPTS) $< -o $*.o
 
 clean:
-	rm -f $(OBJS) $(JUNK)  core *~
-	#not sure why devtty needs to be compiled separately but it does (-o0?)
-	rm -f devtty.o
-	rm -f ../fuzix.bin ../fuzix.decb ../fuzix.srec ../fuzix.map ../fuzix.ma2 ../fuzix.decb.bin
+	rm -f *.o *~
 
 image:
-	$(CROSS_CC) $(CROSS_CCOPTS) -O0 -c -o ../bank16k.o ../bank16k.c
-	$(CROSS_CC) $(CROSS_CCOPTS) -O0 -c -o devtty.o devtty.c
-	$(CROSS_CC) $(CROSS_CC_VIDEO) $(CROSS_CCOPTS) -O0 -c -o ../usermem.o ../usermem.c
-	$(CROSS_LD) -o ../fuzix.srec -Map=../fuzix.map --script=fuzix.link --oformat=srec \
-	crt0.o commonmem.o \
-	sbc09.o ../start.o ../version.o ../lowlevel-6809.o \
-	tricks.o main.o ../timer.o ../kdata.o devices.o \
-	devsdspi.o \
-	$(DOBJS) \
-	$(CDOBJS) \
-	../devio.o ../filesys.o ../process.o ../inode.o ../syscall_fs.o \
-	../syscall_proc.o ../syscall_other.o ../mm.o ../bank16k.o ../swap.o \
-	../tty.o ../devsys.o ../usermem.o ../syscall_fs2.o \
-	../syscall_exec.o ../syscall_exec16.o ../syscall_fs3.o \
-	../usermem_std-6809.o devtty.o libc.o ../vt.o usermem_sbc09.o \
-	videoll.o ../blk512.o
+	$(CROSS_LD) -o ../../fuzix.bin -Map=../../fuzix.map --script=fuzix.link --oformat=decb \
+	crt0.o commonmem.o usermem_sbc09.o \
+	sbc09.o ../../bank16k.o \
+	../../devinput.o ../../memalloc_none.o \
+	../../start.o ../../version.o ../../cpu-6809/lowlevel-6809.o \
+	tricks.o main.o ../../timer.o ../../kdata.o devices.o ../../blk512.o \
+	../../devio.o ../../filesys.o ../../process.o ../../inode.o ../../syscall_fs.o \
+	../../syscall_proc.o ../../syscall_other.o ../../mm.o ../../swap.o \
+	../../tty.o ../../devsys.o ../../usermem.o ../../syscall_fs2.o ../../syscall_fs3.o \
+	../../syscall_exec16.o ../../syscall_exec.o devtty.o libc.o \
+	blkdev.o devsd.o devsdspi.o \
+	mbr.o devsd_discard.o videoll.o
+	../../tools/pad256 ../../fuzix.bin
+	../../tools/lw-checkmap ../../fuzix.map
+	../../tools/decb-image <../../fuzix.bin fuzix.img
+	# Pack the common down lower
+	dd if=fuzix.img bs=61440 skip=1 >fuzix.high
+	dd if=fuzix.high of=fuzix.img bs=49152 seek=1
+	#rm fuzix.high
 
-	srec_cat -Output ../fuzix.bin -Binary  ../fuzix.srec
+IMAGES = $(FUZIX_ROOT)/Images/$(TARGET)
 
-	$(CROSS_LD) -o ../fuzix.decb -Map=../fuzix.ma2 --script=fuzix.link --oformat=decb \
-	crt0.o commonmem.o \
-	sbc09.o ../start.o ../version.o ../lowlevel-6809.o \
-	tricks.o main.o ../timer.o ../kdata.o devices.o \
-	devsdspi.o \
-	$(DOBJS) \
-	$(CDOBJS) \
-	../devio.o ../filesys.o ../process.o ../inode.o ../syscall_fs.o \
-	../syscall_proc.o ../syscall_other.o ../mm.o ../bank16k.o ../swap.o \
-	../tty.o ../devsys.o ../usermem.o ../syscall_fs2.o \
-	../syscall_exec.o ../syscall_exec16.o ../syscall_fs3.o \
-	../usermem_std-6809.o devtty.o libc.o ../vt.o usermem_sbc09.o \
-	videoll.o ../blk512.o
-
-	./decb2bin.pl --base=0 -v ../fuzix.decb ../fuzix.decb.bin
-
-boot.bin: boot/boot.s
-	lwasm -lboot.list --format=raw -oboot.bin boot/boot.s
+diskimage:
+	# Make a blank disk image with partition
+	dd if=$(FUZIX_ROOT)/Standalone/filesystem-src/parttab.40M of=$(IMAGES)/disk.img bs=40017920 conv=sync
+	# Add the bootstrap loader
+	dd if=$(IMAGES)/filesys.img of=$(IMAGES)/disk.img bs=512 seek=2048 conv=notrunc
+	# Add the kernel
+	dd if=fuzix.img of=$(IMAGES)/disk.img bs=512 seek=2 conv=notrunc
+	# Make an emulator image of it
+	cat $(FUZIX_ROOT)/Standalone/filesystem-src/idehdr.40M $(IMAGES)/disk.img > $(IMAGES)/emu-ide.img

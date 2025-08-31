@@ -12,7 +12,7 @@
         .globl _sd_spi_receive_sector
 
         include "kernel.def"
-        include "../kernel09.def"
+        include "../../cpu-6809/kernel09.def"
         include "platform.def"
 
 
@@ -118,7 +118,7 @@ _sd_spi_receive_sector
         tst     _blk_op+BLKPARAM_IS_USER_OFFSET
         ;TODO - check for SWAP?
         beq     rd_kernel
-        jsr     map_process_always
+        jsr     map_proc_always
 rd_kernel
         ldy     #512                    ; note the last bit is special!
 srlp
@@ -138,7 +138,7 @@ _sd_spi_transmit_sector
         tst     _blk_op+BLKPARAM_IS_USER_OFFSET
         ;TODO - check for SWAP?
         beq     wr_kernel
-        jsr     map_process_always
+        jsr     map_proc_always
 wr_kernel
         ldy     #512
 swlp    ldb     ,U+

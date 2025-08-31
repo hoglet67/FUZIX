@@ -123,6 +123,22 @@ void plt_interrupt(void)
 
 }
 
+// This is a new method that seems to just clear the interrupt, but not actually process it.
+void plt_reinterrupt(void)
+{
+	volatile uint8_t c;
+
+	if (*UART_SRA & UART_RXRDY)
+	{
+		c = *UART_RHRA;
+	}
+
+	c = *UART_ISR;
+	if (c & 0x08) {
+		c = *UART_STOPCT;
+	}
+
+}
 
 /* Initial Setup stuff down here. */
 

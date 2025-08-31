@@ -20,7 +20,7 @@
 	.globl _ramtop
 
         include "kernel.def"
-        include "../kernel09.def"
+        include "../../cpu-6809/kernel09.def"
         include "platform.def"
 
 	.area .data
@@ -194,7 +194,7 @@ loop@	ldb	,x+		       ; B = child's next page
 	dec	,S		       ; bump counter
 	bne	loop@
 
-	leas	1,S			; unstack counter 
+	leas	1,S			; unstack counter
 
 	;; copy UDATA + common
 	ldx	fork_proc_ptr	       ; X = new process ptr

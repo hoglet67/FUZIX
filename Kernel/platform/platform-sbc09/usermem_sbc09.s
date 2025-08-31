@@ -6,7 +6,7 @@
 ;;;
 
 	include "kernel.def"
-        include "../kernel09.def"
+        include "../../cpu-6809/kernel09.def"
         include "platform.def"
 
 	;; window xfer threshhold - any user/krn space xtfers
@@ -24,7 +24,7 @@ WINTR	equ	256		; window xfer threshold
 	.globl 	__uzero
 
 	; imported
-	.globl 	map_process_always
+	.globl 	map_proc_always
 	.globl 	map_kernel
 	.globl _krn_mmu_map
 
@@ -33,7 +33,7 @@ WINTR	equ	256		; window xfer threshold
 __ugetc:
 	pshs 	cc	; save IRQ state
 	orcc 	#0x10
-	jsr 	map_process_always
+	jsr 	map_proc_always
 	ldb 	,x
 	jsr 	map_kernel
 	clra
@@ -43,7 +43,7 @@ __ugetc:
 __ugetw:
 	pshs 	cc
 	orcc 	#0x10
-	jsr 	map_process_always
+	jsr 	map_proc_always
 	ldx 	,x
 	jsr 	map_kernel
 	puls 	cc,pc
@@ -54,19 +54,19 @@ __uget:
 	ldd	9,s		; save count ptr
 	cmpd	#WINTR		; are we smaller than threshold?
 	blo	__uget1		; yes then goto simple tranfer
-	std	count	
+	std	count
 	ldd	7,s		; save kernel address
 	std	krn
 	stx	usr		; save kernel ptr
 	clr	way		; xfer direction: to kernel
-	com	way		; 
+	com	way		;
 	jmp	uxfer
-	
+
 __uget1:
 	ldu 	7,s	; user address
 	ldy 	9,s	; count
 ugetl:
-	jsr 	map_process_always
+	jsr 	map_proc_always
 	lda 	,x+
 	jsr 	map_kernel
 	sta 	,u+
@@ -79,7 +79,7 @@ __uputc:
 	pshs 	cc
 	orcc 	#0x10
 	ldd 	3,s
-	jsr 	map_process_always
+	jsr 	map_proc_always
 	exg 	d,x
 	stb 	,x
 	jsr 	map_kernel
@@ -90,7 +90,7 @@ __uputw:
 	pshs 	cc
 	orcc 	#0x10
 	ldd 	3,s
-	jsr 	map_process_always
+	jsr 	map_proc_always
 	exg 	d,x
 	std 	,x
 	jsr 	map_kernel
@@ -111,14 +111,14 @@ __uput:
 	clr	way		; xfer direction: to userpace
 	jmp	uxfer		; go transfer
 
-	
+
 ;;;	X = source, user, size on stack
 __uput1:
 	ldu 	7,s		; user address
 	ldy 	9,s		; count
 uputl:
 	lda 	,x+
-	jsr 	map_process_always
+	jsr 	map_proc_always
 	sta 	,u+
 	jsr 	map_kernel
 	leay 	-1,y
@@ -131,7 +131,7 @@ __uzero:
 	lda 	#0
 	ldy 	5,s
 	orcc 	#0x10
-	jsr 	map_process_always
+	jsr 	map_proc_always
 uzloop:
 	sta 	,x+
 	leay 	-1,y
@@ -154,13 +154,13 @@ way	.db	0		; which way to xtfer:
 ;;;   takes: D = address
 ;;;   returns: max copyable pushed onto U stack
 ;;;   modifies: D
-max:	anda	#$3f	
+max:	anda	#$3f
 	pshu	d
 	ldd	#$4000
 	subd	,u
 	std	,u
 	rts
-	
+
 ;;; find the minimum of two values
 ;;;   takes: two 16 bit values on U stack
 ;;;   returns: least of the two popped values on U stack

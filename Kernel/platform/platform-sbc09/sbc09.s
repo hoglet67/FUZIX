@@ -14,7 +14,7 @@
         .globl _program_vectors
         .globl map_kernel
         .globl map_process
-        .globl map_process_always
+        .globl map_proc_always
         .globl map_save
         .globl map_restore
         .globl _need_resched
@@ -40,7 +40,7 @@
         .globl null_handler
 
         include "kernel.def"
-        include "../kernel09.def"
+        include "../../cpu-6809/kernel09.def"
         include "platform.def"
 
         .area   .buffers
@@ -270,7 +270,7 @@ badswi_handler:
 ;;;   takes: nothing
 ;;;   returns: nothing
 ;;;   modifies: nothing - all registers preserved
-map_process_always:
+map_proc_always:
         pshs    x
         ldx     #U_DATA__U_PAGE
         jsr     map_process_2
